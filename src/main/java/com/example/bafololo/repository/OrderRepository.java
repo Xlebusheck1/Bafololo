@@ -1,38 +1,20 @@
 package com.example.bafololo.repository;
 
 import com.example.bafololo.entity.FlowerOrder;
-import org.springframework.stereotype.Repository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
-@Repository
-public class OrderRepository {
+public interface OrderRepository extends JpaRepository<FlowerOrder, Long> {
 
-    private final Map<Long, FlowerOrder> orders = new ConcurrentHashMap<>();
-    private final AtomicLong idCounter = new AtomicLong();
+    List<FlowerOrder> findByCustomerIdOrderByIdAsc(Long customerId);
 
-    public Long nextId() {
-        return idCounter.incrementAndGet();
-    }
-
-    public FlowerOrder save(FlowerOrder order) {
-        orders.put(order.id(), order);
-        return order;
-    }
-
-    public Optional<FlowerOrder> findById(Long id) {
-        return Optional.ofNullable(orders.get(id));
-    }
-
-    public List<FlowerOrder> findByCustomerId(Long customerId) {
-        return orders.values().stream()
-                .filter(order -> order.customerId().equals(customerId))
-                .sorted(Comparator.comparing(FlowerOrder::id))
-                .toList();
-    }
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from FlowerOrder o where o.id = :id")
+    Optional<FlowerOrder> findByIdForUpdate(@Param("id") Long id);
 }

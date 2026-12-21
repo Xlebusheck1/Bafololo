@@ -71,13 +71,13 @@ public class CatalogService {
         return toResponse(bouquet);
     }
 
-    public BouquetResponse reserveBouquet(Long id, int quantity) {
+    public Bouquet reserveBouquet(Long id, int quantity) {
         Bouquet bouquet = findBouquetForUpdate(id);
         if (quantity > bouquet.availableQuantity()) {
             throw new ConflictException("Not enough bouquets in stock");
         }
         bouquet.setAvailableQuantity(bouquet.availableQuantity() - quantity);
-        return toResponse(bouquet);
+        return bouquet;
     }
 
     public void returnBouquet(Long id, int quantity) {

@@ -3,9 +3,9 @@ package com.example.bafololo.service;
 import com.example.bafololo.dto.request.CustomerRequest;
 import com.example.bafololo.dto.request.OrderRequest;
 import com.example.bafololo.dto.request.OrderStatusRequest;
-import com.example.bafololo.dto.response.BouquetResponse;
 import com.example.bafololo.dto.response.CustomerResponse;
 import com.example.bafololo.dto.response.OrderResponse;
+import com.example.bafololo.entity.Bouquet;
 import com.example.bafololo.entity.Customer;
 import com.example.bafololo.entity.FlowerOrder;
 import com.example.bafololo.entity.OrderStatus;
@@ -14,11 +14,13 @@ import com.example.bafololo.exception.NotFoundException;
 import com.example.bafololo.repository.CustomerRepository;
 import com.example.bafololo.repository.OrderRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 @Service
+@Transactional
 public class OrderService {
 
     private final CustomerRepository customerRepository;
@@ -33,32 +35,34 @@ public class OrderService {
     }
 
     public CustomerResponse createCustomer(CustomerRequest request) {
-        Customer customer = new Customer(customerRepository.nextId(), request.name(), request.phone(), request.email());
-        customerRepository.save(customer);
+        Customer customer = customerRepository.save(new Customer(request.name(), request.phone(), request.email()));
         return new CustomerResponse(customer.id(), customer.name(), customer.phone(), customer.email());
     }
 
     public OrderResponse createOrder(OrderRequest request) {
-        findCustomer(request.customerId());
-        BouquetResponse bouquet = catalogService.reserveBouquet(request.bouquetId(), request.quantity());
+        Customer customer = findCustomer(request.customerId());
+        Bouquet bouquet = catalogService.reserveBouquet(request.bouquetId(), request.quantity());
         BigDecimal totalPrice = bouquet.price().multiply(BigDecimal.valueOf(request.quantity()));
 
-        FlowerOrder order = new FlowerOrder(orderRepository.nextId(), request.customerId(), bouquet.id(),
-                request.quantity(), totalPrice, request.deliveryAddress(), request.deliveryDate(), OrderStatus.CREATED);
+        FlowerOrder order = new FlowerOrder(customer, bouquet, request.quantity(), totalPrice,
+                request.deliveryAddress(), request.deliveryDate());
         return toResponse(orderRepository.save(order));
     }
 
+    @Transactional(readOnly = true)
     public OrderResponse getOrder(Long id) {
         return toResponse(findOrder(id));
     }
 
+    @Transactional(readOnly = true)
     public List<OrderResponse> getCustomerOrders(Long customerId) {
         findCustomer(customerId);
-        return orderRepository.findByCustomerId(customerId).stream().map(this::toResponse).toList();
+        return orderRepository.findByCustomerIdOrderByIdAsc(customerId).stream().map(this::toResponse).toList();
     }
 
-    public synchronized OrderResponse updateStatus(Long id, OrderStatusRequest request) {
-        FlowerOrder order = findOrder(id);
+    public OrderResponse updateStatus(Long id, OrderStatusRequest request) {
+        FlowerOrder order = orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Order not found: " + id));
         OrderStatus status = request.status();
 
         if (order.status() == status) {
@@ -71,9 +75,8 @@ public class OrderService {
             catalogService.returnBouquet(order.bouquetId(), order.quantity());
         }
 
-        FlowerOrder updated = new FlowerOrder(order.id(), order.customerId(), order.bouquetId(), order.quantity(),
-                order.totalPrice(), order.deliveryAddress(), order.deliveryDate(), status);
-        return toResponse(orderRepository.save(updated));
+        order.setStatus(status);
+        return toResponse(order);
     }
 
     private boolean canChangeStatus(OrderStatus current, OrderStatus next) {
