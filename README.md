@@ -22,3 +22,33 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 | GET | `/api/bouquets` | Список букетов |
 | GET | `/api/bouquets/{id}` | Получить букет |
 | PUT | `/api/bouquets/{id}` | Изменить букет |
+
+## Заказы и доставка
+
+| Метод | URL | Действие |
+| --- | --- | --- |
+| POST | `/api/customers` | Добавить покупателя |
+| POST | `/api/orders` | Создать заказ |
+| GET | `/api/orders/{id}` | Получить заказ |
+| GET | `/api/customers/{id}/orders` | Заказы покупателя |
+| PATCH | `/api/orders/{id}/status` | Изменить статус |
+
+Для оформления заказа нужно добавить цветы, создать букет с остатком и зарегистрировать покупателя. В заказе передаются `customerId`, `bouquetId`, `quantity`, `deliveryAddress` и `deliveryDate` (ГГГГ-ММ-ДД).
+
+При оформлении проверяется остаток букета, рассчитывается полная стоимость и уменьшается доступное количество. При отмене заказа количество возвращается в каталог. Статусы заказа: `CREATED`, `CONFIRMED`, `IN_DELIVERY`, `DELIVERED`, `CANCELLED`.
+
+Пример обновления статуса: `{"status":"CONFIRMED"}`.
+
+## Пример проверки API
+
+После запуска можно выполнить запросы из PowerShell. В примере цена букета — 950 рублей, заказ на два букета стоит 1900 рублей.
+
+```powershell
+$api = 'http://localhost:8080/api'
+$flower = Invoke-RestMethod "$api/flowers" -Method Post -ContentType 'application/json' -Body '{"name":"Rose","color":"Red","season":"All year","price":180}'
+$bouquet = Invoke-RestMethod "$api/bouquets" -Method Post -ContentType 'application/json' -Body (@{name='Bouquet'; description='Roses'; price=950; category='Gift'; flowerIds=@($flower.id); availableQuantity=5} | ConvertTo-Json)
+$customer = Invoke-RestMethod "$api/customers" -Method Post -ContentType 'application/json' -Body '{"name":"Ivan","phone":"+79990000000","email":"test@example.com"}'
+$order = Invoke-RestMethod "$api/orders" -Method Post -ContentType 'application/json' -Body (@{customerId=$customer.id; bouquetId=$bouquet.id; quantity=2; deliveryAddress='Flower street, 10'; deliveryDate=(Get-Date).AddDays(1).ToString('yyyy-MM-dd')} | ConvertTo-Json)
+Invoke-RestMethod "$api/orders/$($order.id)"
+Invoke-RestMethod "$api/bouquets/$($bouquet.id)"
+```
