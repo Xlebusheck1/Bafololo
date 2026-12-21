@@ -1,10 +1,10 @@
 # Bafololo
 
-Сервис онлайн-заказа цветов. Лабораторные работы № 1–2.
+Сервис онлайн-заказа цветов. Лабораторные работы № 1–3.
 
-Java 21, Spring Boot, Maven, PostgreSQL.
+Java 21, Spring Boot, Maven, PostgreSQL, Redis.
 
-Запуск PostgreSQL и приложения в Windows:
+Запуск PostgreSQL, Redis и приложения в Windows:
 
 ```powershell
 docker compose up -d --wait
@@ -15,6 +15,16 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 PostgreSQL доступен на порту 5434. База `bafololo`, пользователь и пароль `bafololo`. Для подключения другой БД можно задать переменные `DB_URL`, `DB_USER` и `DB_PASSWORD`.
 
 Hibernate создаёт и обновляет таблицы при запуске. Данные сохраняются в PostgreSQL между перезапусками приложения.
+
+Redis доступен на порту 6380. При чтении каталога используется Cache-aside: если ключа нет в Redis, приложение читает данные из PostgreSQL и сохраняет JSON в кэше с TTL.
+
+| Ключ | Время жизни |
+| --- | --- |
+| `bafololo:flowers:all` | 10 минут |
+| `bafololo:bouquets:all` | 2 минуты |
+| `bafololo:bouquet:{id}` | 2 минуты |
+
+После успешной транзакции изменения каталога удаляются связанные ключи Redis. При следующем запросе кэш заполняется актуальными данными.
 
 Связи таблиц:
 

@@ -4,6 +4,7 @@ import com.example.bafololo.dto.request.BouquetRequest;
 import com.example.bafololo.dto.request.FlowerRequest;
 import com.example.bafololo.dto.response.BouquetResponse;
 import com.example.bafololo.dto.response.FlowerResponse;
+import com.example.bafololo.service.CatalogCacheService;
 import com.example.bafololo.service.CatalogService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,9 +17,11 @@ import java.util.List;
 public class CatalogController {
 
     private final CatalogService catalogService;
+    private final CatalogCacheService catalogCacheService;
 
-    public CatalogController(CatalogService catalogService) {
+    public CatalogController(CatalogService catalogService, CatalogCacheService catalogCacheService) {
         this.catalogService = catalogService;
+        this.catalogCacheService = catalogCacheService;
     }
 
     @PostMapping("/flowers")
@@ -29,7 +32,7 @@ public class CatalogController {
 
     @GetMapping("/flowers")
     public List<FlowerResponse> getFlowers() {
-        return catalogService.getFlowers();
+        return catalogCacheService.getFlowers();
     }
 
     @DeleteMapping("/flowers/{id}")
@@ -46,12 +49,12 @@ public class CatalogController {
 
     @GetMapping("/bouquets")
     public List<BouquetResponse> getBouquets() {
-        return catalogService.getBouquets();
+        return catalogCacheService.getBouquets();
     }
 
     @GetMapping("/bouquets/{id}")
     public BouquetResponse getBouquet(@PathVariable Long id) {
-        return catalogService.getBouquet(id);
+        return catalogCacheService.getBouquet(id);
     }
 
     @PutMapping("/bouquets/{id}")

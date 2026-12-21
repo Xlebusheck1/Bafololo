@@ -22,15 +22,20 @@ public class CatalogService {
 
     private final FlowerRepository flowerRepository;
     private final BouquetRepository bouquetRepository;
+    private final CacheInvalidator cacheInvalidator;
 
-    public CatalogService(FlowerRepository flowerRepository, BouquetRepository bouquetRepository) {
+    public CatalogService(FlowerRepository flowerRepository, BouquetRepository bouquetRepository,
+                          CacheInvalidator cacheInvalidator) {
         this.flowerRepository = flowerRepository;
         this.bouquetRepository = bouquetRepository;
+        this.cacheInvalidator = cacheInvalidator;
     }
 
     public FlowerResponse createFlower(FlowerRequest request) {
         Flower flower = new Flower(request.name(), request.color(), request.season(), request.price());
-        return toResponse(flowerRepository.save(flower));
+        flowerRepository.save(flower);
+        cacheInvalidator.evictAfterCommit("flowers", "all");
+        return toResponse(flower);
     }
 
     @Transactional(readOnly = true)
@@ -46,12 +51,15 @@ public class CatalogService {
             throw new ConflictException("Flower is used in a bouquet");
         }
         flowerRepository.deleteById(id);
+        cacheInvalidator.evictAfterCommit("flowers", "all");
     }
 
     public BouquetResponse createBouquet(BouquetRequest request) {
         Bouquet bouquet = new Bouquet(request.name(), request.description(), request.price(),
                 request.category(), findFlowers(request.flowerIds()), request.availableQuantity());
-        return toResponse(bouquetRepository.save(bouquet));
+        bouquetRepository.save(bouquet);
+        cacheInvalidator.evictAfterCommit("bouquets", "all");
+        return toResponse(bouquet);
     }
 
     @Transactional(readOnly = true)
@@ -68,6 +76,7 @@ public class CatalogService {
         Bouquet bouquet = findBouquetForUpdate(id);
         bouquet.update(request.name(), request.description(), request.price(), request.category(),
                 findFlowers(request.flowerIds()), request.availableQuantity());
+        evictBouquet(id);
         return toResponse(bouquet);
     }
 
@@ -77,6 +86,7 @@ public class CatalogService {
             throw new ConflictException("Not enough bouquets in stock");
         }
         bouquet.setAvailableQuantity(bouquet.availableQuantity() - quantity);
+        evictBouquet(id);
         return bouquet;
     }
 
@@ -86,6 +96,12 @@ public class CatalogService {
             throw new ConflictException("Stock limit exceeded");
         }
         bouquet.setAvailableQuantity(bouquet.availableQuantity() + quantity);
+        evictBouquet(id);
+    }
+
+    private void evictBouquet(Long id) {
+        cacheInvalidator.evictAfterCommit("bouquet", id);
+        cacheInvalidator.evictAfterCommit("bouquets", "all");
     }
 
     private Bouquet findBouquet(Long id) {
