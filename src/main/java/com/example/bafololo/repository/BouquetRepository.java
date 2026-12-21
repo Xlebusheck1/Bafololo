@@ -1,37 +1,19 @@
 package com.example.bafololo.repository;
 
 import com.example.bafololo.entity.Bouquet;
-import org.springframework.stereotype.Repository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
-@Repository
-public class BouquetRepository {
+public interface BouquetRepository extends JpaRepository<Bouquet, Long> {
 
-    private final Map<Long, Bouquet> bouquets = new ConcurrentHashMap<>();
-    private final AtomicLong idCounter = new AtomicLong();
+    boolean existsByFlowers_Id(Long flowerId);
 
-    public Long nextId() {
-        return idCounter.incrementAndGet();
-    }
-
-    public Bouquet save(Bouquet bouquet) {
-        bouquets.put(bouquet.id(), bouquet);
-        return bouquet;
-    }
-
-    public Optional<Bouquet> findById(Long id) {
-        return Optional.ofNullable(bouquets.get(id));
-    }
-
-    public List<Bouquet> findAll() {
-        return bouquets.values().stream()
-                .sorted(Comparator.comparing(Bouquet::id))
-                .toList();
-    }
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Bouquet b where b.id = :id")
+    Optional<Bouquet> findByIdForUpdate(@Param("id") Long id);
 }
