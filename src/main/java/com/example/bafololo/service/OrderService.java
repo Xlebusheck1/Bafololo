@@ -26,12 +26,14 @@ public class OrderService {
     private final CustomerRepository customerRepository;
     private final OrderRepository orderRepository;
     private final CatalogService catalogService;
+    private final CacheInvalidator cacheInvalidator;
 
     public OrderService(CustomerRepository customerRepository, OrderRepository orderRepository,
-                        CatalogService catalogService) {
+                        CatalogService catalogService, CacheInvalidator cacheInvalidator) {
         this.customerRepository = customerRepository;
         this.orderRepository = orderRepository;
         this.catalogService = catalogService;
+        this.cacheInvalidator = cacheInvalidator;
     }
 
     public CustomerResponse createCustomer(CustomerRequest request) {
@@ -46,7 +48,9 @@ public class OrderService {
 
         FlowerOrder order = new FlowerOrder(customer, bouquet, request.quantity(), totalPrice,
                 request.deliveryAddress(), request.deliveryDate());
-        return toResponse(orderRepository.save(order));
+        orderRepository.save(order);
+        cacheInvalidator.evictAfterCommit("customerOrders", customer.id());
+        return toResponse(order);
     }
 
     @Transactional(readOnly = true)
@@ -76,6 +80,8 @@ public class OrderService {
         }
 
         order.setStatus(status);
+        cacheInvalidator.evictAfterCommit("order", order.id());
+        cacheInvalidator.evictAfterCommit("customerOrders", order.customerId());
         return toResponse(order);
     }
 

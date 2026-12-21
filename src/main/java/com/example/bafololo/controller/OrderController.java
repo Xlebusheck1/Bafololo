@@ -5,6 +5,7 @@ import com.example.bafololo.dto.request.OrderRequest;
 import com.example.bafololo.dto.request.OrderStatusRequest;
 import com.example.bafololo.dto.response.CustomerResponse;
 import com.example.bafololo.dto.response.OrderResponse;
+import com.example.bafololo.service.OrderCacheService;
 import com.example.bafololo.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,9 +18,11 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderCacheService orderCacheService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, OrderCacheService orderCacheService) {
         this.orderService = orderService;
+        this.orderCacheService = orderCacheService;
     }
 
     @PostMapping("/customers")
@@ -36,12 +39,12 @@ public class OrderController {
 
     @GetMapping("/orders/{id}")
     public OrderResponse getOrder(@PathVariable Long id) {
-        return orderService.getOrder(id);
+        return orderCacheService.getOrder(id);
     }
 
     @GetMapping("/customers/{id}/orders")
     public List<OrderResponse> getCustomerOrders(@PathVariable Long id) {
-        return orderService.getCustomerOrders(id);
+        return orderCacheService.getCustomerOrders(id);
     }
 
     @PatchMapping("/orders/{id}/status")

@@ -2,6 +2,7 @@ package com.example.bafololo.config;
 
 import com.example.bafololo.dto.response.BouquetResponse;
 import com.example.bafololo.dto.response.FlowerResponse;
+import com.example.bafololo.dto.response.OrderResponse;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
@@ -39,7 +40,11 @@ public class RedisConfig implements CachingConfigurer {
                         "bouquets", jsonCache(defaults, mapper,
                                 typeFactory.constructCollectionType(List.class, BouquetResponse.class), Duration.ofMinutes(2)),
                         "bouquet", jsonCache(defaults, mapper,
-                                typeFactory.constructType(BouquetResponse.class), Duration.ofMinutes(2))
+                                typeFactory.constructType(BouquetResponse.class), Duration.ofMinutes(2)),
+                        "order", jsonCache(defaults, mapper,
+                                typeFactory.constructType(OrderResponse.class), Duration.ofMinutes(1)),
+                        "customerOrders", jsonCache(defaults, mapper,
+                                typeFactory.constructCollectionType(List.class, OrderResponse.class), Duration.ofMinutes(1))
                 ))
                 .disableCreateOnMissingCache()
                 .build();
