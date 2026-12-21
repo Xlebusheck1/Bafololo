@@ -1,15 +1,20 @@
 # Bafololo
 
-Сервис онлайн-заказа цветов. Лабораторная работа № 1.
+Сервис онлайн-заказа цветов. Лабораторные работы № 1–2.
 
-Java 21, Spring Boot, Maven. Данные хранятся в памяти.
+Java 21, Spring Boot, Maven, PostgreSQL.
 
-Запуск в Windows:
+Запуск PostgreSQL и приложения в Windows:
 
 ```powershell
+docker compose up -d --wait
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 .\mvnw.cmd spring-boot:run
 ```
+
+PostgreSQL доступен на порту 5434. База `bafololo`, пользователь и пароль `bafololo`. Для подключения другой БД можно задать переменные `DB_URL`, `DB_USER` и `DB_PASSWORD`.
+
+Hibernate создаёт и обновляет таблицы при запуске. Данные каталога сохраняются в PostgreSQL между перезапусками приложения.
 
 ## Каталог
 
