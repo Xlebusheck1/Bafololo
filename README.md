@@ -1,6 +1,6 @@
 # Bafololo
 
-Сервис онлайн-заказа цветов. Лабораторные работы № 1–4.
+Сервис онлайн-заказа цветов. Лабораторные работы № 1–5.
 
 Java 21, Spring Boot, Maven, PostgreSQL, Redis, Kafka.
 
@@ -34,6 +34,10 @@ Kafka доступна на порту 9092, топик `bafololo.orders`. Мо�
 
 При локальном Kafka в WSL с IPv6 перед запуском приложения можно задать `$env:KAFKA_BOOTSTRAP_SERVERS = '[::1]:9092'`.
 
+В пятой лабораторной добавлены реактивные потоки Server-Sent Events на Project Reactor. Статистика букета отправляется клиенту сразу и повторно каждые две секунды. Чтение из блокирующего JPA обёрнуто в `Mono.fromCallable` и выполняется на `boundedElastic`, а повторные значения передаются через `Flux`.
+
+Проверка потока: `curl.exe -N http://localhost:8080/api/bouquets/1/statistics/stream`.
+
 Связи таблиц:
 
 - `bouquets` и `flowers` — многие ко многим через `bouquet_flowers`.
@@ -53,6 +57,7 @@ Kafka доступна на порту 9092, топик `bafololo.orders`. Мо�
 | GET | `/api/bouquets/{id}` | Получить букет |
 | PUT | `/api/bouquets/{id}` | Изменить букет |
 | GET | `/api/bouquets/{id}/statistics` | Статистика заказов по событиям Kafka |
+| GET | `/api/bouquets/{id}/statistics/stream` | Поток статистики в формате SSE |
 
 ## Заказы и доставка
 
