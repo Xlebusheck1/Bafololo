@@ -6,10 +6,12 @@ import com.example.bafololo.dto.request.FlowerRequest;
 import com.example.bafololo.dto.request.OrderRequest;
 import com.example.bafololo.dto.request.OrderStatusRequest;
 import com.example.bafololo.entity.OrderStatus;
+import com.example.bafololo.event.OrderEventType;
 import com.example.bafololo.repository.BouquetRepository;
 import com.example.bafololo.repository.CustomerRepository;
 import com.example.bafololo.repository.FlowerRepository;
 import com.example.bafololo.repository.OrderRepository;
+import com.example.bafololo.repository.OutboxEventRepository;
 import com.example.bafololo.service.CatalogCacheService;
 import com.example.bafololo.service.CatalogService;
 import com.example.bafololo.service.OrderCacheService;
@@ -32,7 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(properties = {"spring.data.redis.database=1", "spring.kafka.listener.auto-startup=false", "spring.kafka.admin.auto-create=false"})
+@SpringBootTest(properties = {"spring.data.redis.database=1", "spring.kafka.listener.auto-startup=false",
+        "spring.kafka.admin.auto-create=false", "app.kafka.outbox.enabled=false"})
 class OrderTransactionTests {
 
     @Autowired
@@ -53,6 +56,8 @@ class OrderTransactionTests {
     private CustomerRepository customerRepository;
     @Autowired
     private OrderRepository orderRepository;
+    @Autowired
+    private OutboxEventRepository outboxRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
 
@@ -77,7 +82,11 @@ class OrderTransactionTests {
     void cleanUp() {
         transaction.executeWithoutResult(status -> {
             if (customerId != null) {
-                orderRepository.deleteAll(orderRepository.findByCustomerIdOrderByIdAsc(customerId));
+                var orders = orderRepository.findByCustomerIdOrderByIdAsc(customerId);
+                for (var order : orders) {
+                    outboxRepository.deleteByOrderId(order.id());
+                }
+                orderRepository.deleteAll(orders);
                 orderRepository.flush();
                 customerRepository.deleteById(customerId);
             }
@@ -102,6 +111,7 @@ class OrderTransactionTests {
 
     @Test
     void failedOrderRollsBackStockAndOrder() {
+        long eventsBefore = outboxRepository.count();
         String bouquetKey = "bafololo:bouquet:" + bouquetId;
         String customerOrdersKey = "bafololo:customerOrders:" + customerId;
         assertEquals(5, catalogCacheService.getBouquet(bouquetId).availableQuantity());
@@ -119,6 +129,7 @@ class OrderTransactionTests {
         assertEquals("Rollback test", failure.getMessage());
         assertTrue(orderService.getCustomerOrders(customerId).isEmpty());
         assertEquals(5, catalogService.getBouquet(bouquetId).availableQuantity());
+        assertEquals(eventsBefore, outboxRepository.count());
         assertTrue(redis.hasKey(bouquetKey));
         assertTrue(redis.hasKey(customerOrdersKey));
 
@@ -127,6 +138,19 @@ class OrderTransactionTests {
         assertFalse(redis.hasKey(customerOrdersKey));
         assertEquals(3, catalogCacheService.getBouquet(bouquetId).availableQuantity());
         assertEquals(1, orderCacheService.getCustomerOrders(customerId).size());
+    }
+
+    @Test
+    void orderEventsAreStoredOnce() {
+        Long orderId = orderService.createOrder(orderRequest()).id();
+        orderService.updateStatus(orderId, new OrderStatusRequest(OrderStatus.CONFIRMED));
+        orderService.updateStatus(orderId, new OrderStatusRequest(OrderStatus.IN_DELIVERY));
+        orderService.updateStatus(orderId, new OrderStatusRequest(OrderStatus.DELIVERED));
+        orderService.updateStatus(orderId, new OrderStatusRequest(OrderStatus.DELIVERED));
+
+        var types = outboxRepository.findByOrderIdOrderByIdAsc(orderId).stream()
+                .map(event -> event.toEvent().type()).toList();
+        assertEquals(List.of(OrderEventType.BouquetOrdered, OrderEventType.OrderDelivered), types);
     }
 
     @Test
