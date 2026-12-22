@@ -1,10 +1,10 @@
 # Bafololo
 
-Сервис онлайн-заказа цветов. Лабораторные работы № 1–3.
+Сервис онлайн-заказа цветов. Лабораторные работы № 1–4.
 
-Java 21, Spring Boot, Maven, PostgreSQL, Redis.
+Java 21, Spring Boot, Maven, PostgreSQL, Redis, Kafka.
 
-Запуск PostgreSQL, Redis и приложения в Windows:
+Запуск PostgreSQL, Redis, Kafka и приложения в Windows:
 
 ```powershell
 docker compose up -d --wait
@@ -46,6 +46,7 @@ Redis доступен на порту 6380. При чтении каталог�
 | GET | `/api/bouquets` | Список букетов |
 | GET | `/api/bouquets/{id}` | Получить букет |
 | PUT | `/api/bouquets/{id}` | Изменить букет |
+| GET | `/api/bouquets/{id}/statistics` | Статистика заказов по событиям Kafka |
 
 ## Заказы и доставка
 
