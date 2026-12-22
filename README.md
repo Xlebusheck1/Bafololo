@@ -38,6 +38,8 @@ Kafka доступна на порту 9092, топик `bafololo.orders`. Мо�
 
 Проверка потока: `curl.exe -N http://localhost:8080/api/bouquets/1/statistics/stream`.
 
+Поток статуса заказа отправляет текущее состояние каждые две секунды и завершается после доставки или отмены. Пример: `curl.exe -N http://localhost:8080/api/orders/1/status/stream`. Клиент может параллельно менять статус обычным PATCH-запросом.
+
 Связи таблиц:
 
 - `bouquets` и `flowers` — многие ко многим через `bouquet_flowers`.
@@ -66,6 +68,7 @@ Kafka доступна на порту 9092, топик `bafololo.orders`. Мо�
 | POST | `/api/customers` | Добавить покупателя |
 | POST | `/api/orders` | Создать заказ |
 | GET | `/api/orders/{id}` | Получить заказ |
+| GET | `/api/orders/{id}/status/stream` | Поток статуса доставки до завершения заказа |
 | GET | `/api/customers/{id}/orders` | Заказы покупателя |
 | PATCH | `/api/orders/{id}/status` | Изменить статус |
 
