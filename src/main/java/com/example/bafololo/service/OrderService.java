@@ -9,10 +9,13 @@ import com.example.bafololo.entity.Bouquet;
 import com.example.bafololo.entity.Customer;
 import com.example.bafololo.entity.FlowerOrder;
 import com.example.bafololo.entity.OrderStatus;
+import com.example.bafololo.entity.OutboxEvent;
+import com.example.bafololo.event.OrderEventType;
 import com.example.bafololo.exception.ConflictException;
 import com.example.bafololo.exception.NotFoundException;
 import com.example.bafololo.repository.CustomerRepository;
 import com.example.bafololo.repository.OrderRepository;
+import com.example.bafololo.repository.OutboxEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,13 +30,16 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final CatalogService catalogService;
     private final CacheInvalidator cacheInvalidator;
+    private final OutboxEventRepository outboxRepository;
 
     public OrderService(CustomerRepository customerRepository, OrderRepository orderRepository,
-                        CatalogService catalogService, CacheInvalidator cacheInvalidator) {
+                        CatalogService catalogService, CacheInvalidator cacheInvalidator,
+                        OutboxEventRepository outboxRepository) {
         this.customerRepository = customerRepository;
         this.orderRepository = orderRepository;
         this.catalogService = catalogService;
         this.cacheInvalidator = cacheInvalidator;
+        this.outboxRepository = outboxRepository;
     }
 
     public CustomerResponse createCustomer(CustomerRequest request) {
@@ -49,6 +55,7 @@ public class OrderService {
         FlowerOrder order = new FlowerOrder(customer, bouquet, request.quantity(), totalPrice,
                 request.deliveryAddress(), request.deliveryDate());
         orderRepository.save(order);
+        outboxRepository.save(new OutboxEvent(OrderEventType.BouquetOrdered, order));
         cacheInvalidator.evictAfterCommit("customerOrders", customer.id());
         return toResponse(order);
     }
@@ -80,6 +87,9 @@ public class OrderService {
         }
 
         order.setStatus(status);
+        if (status == OrderStatus.DELIVERED) {
+            outboxRepository.save(new OutboxEvent(OrderEventType.OrderDelivered, order));
+        }
         cacheInvalidator.evictAfterCommit("order", order.id());
         cacheInvalidator.evictAfterCommit("customerOrders", order.customerId());
         return toResponse(order);
