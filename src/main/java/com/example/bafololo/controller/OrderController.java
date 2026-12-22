@@ -5,11 +5,16 @@ import com.example.bafololo.dto.request.OrderRequest;
 import com.example.bafololo.dto.request.OrderStatusRequest;
 import com.example.bafololo.dto.response.CustomerResponse;
 import com.example.bafololo.dto.response.OrderResponse;
+import com.example.bafololo.dto.response.OrderStatusResponse;
 import com.example.bafololo.service.OrderCacheService;
+import com.example.bafololo.service.OrderReactiveService;
 import com.example.bafololo.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 
@@ -19,10 +24,13 @@ public class OrderController {
 
     private final OrderService orderService;
     private final OrderCacheService orderCacheService;
+    private final OrderReactiveService orderReactiveService;
 
-    public OrderController(OrderService orderService, OrderCacheService orderCacheService) {
+    public OrderController(OrderService orderService, OrderCacheService orderCacheService,
+                           OrderReactiveService orderReactiveService) {
         this.orderService = orderService;
         this.orderCacheService = orderCacheService;
+        this.orderReactiveService = orderReactiveService;
     }
 
     @PostMapping("/customers")
@@ -40,6 +48,12 @@ public class OrderController {
     @GetMapping("/orders/{id}")
     public OrderResponse getOrder(@PathVariable Long id) {
         return orderCacheService.getOrder(id);
+    }
+
+    @GetMapping(value = "/orders/{id}/status/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<OrderStatusResponse>> streamStatus(@PathVariable Long id) {
+        return orderReactiveService.streamStatus(id)
+                .map(status -> ServerSentEvent.builder(status).event("status").build());
     }
 
     @GetMapping("/customers/{id}/orders")
