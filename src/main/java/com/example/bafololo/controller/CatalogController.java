@@ -7,10 +7,14 @@ import com.example.bafololo.dto.response.BouquetStatisticsResponse;
 import com.example.bafololo.dto.response.FlowerResponse;
 import com.example.bafololo.service.CatalogCacheService;
 import com.example.bafololo.service.CatalogEventService;
+import com.example.bafololo.service.CatalogReactiveService;
 import com.example.bafololo.service.CatalogService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 
@@ -21,12 +25,14 @@ public class CatalogController {
     private final CatalogService catalogService;
     private final CatalogCacheService catalogCacheService;
     private final CatalogEventService catalogEventService;
+    private final CatalogReactiveService catalogReactiveService;
 
     public CatalogController(CatalogService catalogService, CatalogCacheService catalogCacheService,
-                             CatalogEventService catalogEventService) {
+                             CatalogEventService catalogEventService, CatalogReactiveService catalogReactiveService) {
         this.catalogService = catalogService;
         this.catalogCacheService = catalogCacheService;
         this.catalogEventService = catalogEventService;
+        this.catalogReactiveService = catalogReactiveService;
     }
 
     @PostMapping("/flowers")
@@ -65,6 +71,12 @@ public class CatalogController {
     @GetMapping("/bouquets/{id}/statistics")
     public BouquetStatisticsResponse getStatistics(@PathVariable Long id) {
         return catalogEventService.getStatistics(id);
+    }
+
+    @GetMapping(value = "/bouquets/{id}/statistics/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<BouquetStatisticsResponse>> streamStatistics(@PathVariable Long id) {
+        return catalogReactiveService.streamStatistics(id)
+                .map(statistics -> ServerSentEvent.builder(statistics).event("statistics").build());
     }
 
     @PutMapping("/bouquets/{id}")
